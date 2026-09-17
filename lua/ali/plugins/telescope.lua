@@ -3,7 +3,11 @@ return {
   branch = "0.1.x",
   dependencies = {
     "nvim-lua/plenary.nvim",
-    { "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
+    {
+      "nvim-telescope/telescope-fzf-native.nvim",
+      build = "make",
+      cond = vim.fn.executable("make") == 1,
+    },
     "nvim-tree/nvim-web-devicons",
   },
   config = function()
@@ -23,7 +27,7 @@ return {
       },
     })
 
-    telescope.load_extension("fzf")
+    pcall(telescope.load_extension, "fzf")
 
     -- set keymaps
     local keymap = vim.keymap -- for conciseness

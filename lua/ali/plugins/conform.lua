@@ -4,6 +4,32 @@ return {
   config = function()
     local conform = require("conform")
 
+    local function command_works(cmd, args)
+      if vim.fn.executable(cmd) ~= 1 then
+        return false
+      end
+
+      local command = { cmd }
+      vim.list_extend(command, args or {})
+
+      local ok = pcall(vim.fn.system, command)
+      return ok and vim.v.shell_error == 0
+    end
+
+    local python_formatters = {}
+    if command_works("isort", { "--version" }) then
+      table.insert(python_formatters, "isort")
+    end
+    if command_works("black", { "--version" }) then
+      table.insert(python_formatters, "black")
+    end
+
+    local format_on_save = {
+      lsp_fallback = true,
+      async = false,
+      timeout_ms = 1000,
+    }
+
     conform.setup({
       formatters_by_ft = {
         javascript = { "prettier" },
@@ -19,15 +45,17 @@ return {
         graphql = { "prettier" },
         liquid = { "prettier" },
         lua = { "stylua" },
-        python = { "isort", "black" },
+        python = python_formatters,
         c = { "clang_format" },
         cpp = { "clang_format" },
       },
-      format_on_save = {
-        lsp_fallback = true,
-        async = false,
-        timeout_ms = 1000,
-      },
+      format_on_save = function(bufnr)
+        if vim.bo[bufnr].filetype == "python" and #python_formatters == 0 then
+          return nil
+        end
+
+        return format_on_save
+      end,
     })
 
     vim.keymap.set({ "n", "v" }, "<leader>mp", function()

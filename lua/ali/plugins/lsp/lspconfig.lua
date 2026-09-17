@@ -7,9 +7,6 @@ return {
 		{ "folke/neodev.nvim", opts = {} },
 	},
 	config = function()
-		-- import lspconfig plugin
-		local lspconfig = require("lspconfig")
-
 		-- import mason_lspconfig plugin
 		local mason_lspconfig = require("mason-lspconfig")
 
@@ -78,18 +75,22 @@ return {
 			vim.fn.sign_define(hl, { text = icon, texthl = hl, numhl = "" })
 		end
 
-		mason_lspconfig.setup_handlers({
-			-- default handler for installed servers
-			function(server_name)
-				lspconfig[server_name].setup({
+		local function enable_server(server_name, config)
+			vim.lsp.config(server_name, config or {})
+			vim.lsp.enable(server_name)
+		end
+
+		local handlers = {
+			default = function(server_name)
+				enable_server(server_name, {
 					capabilities = capabilities,
 				})
 			end,
 			["svelte"] = function()
 				-- configure svelte server
-				lspconfig["svelte"].setup({
+				enable_server("svelte", {
 					capabilities = capabilities,
-					on_attach = function(client, bufnr)
+					on_attach = function(client, _)
 						vim.api.nvim_create_autocmd("BufWritePost", {
 							pattern = { "*.js", "*.ts" },
 							callback = function(ctx)
@@ -102,14 +103,14 @@ return {
 			end,
 			["graphql"] = function()
 				-- configure graphql language server
-				lspconfig["graphql"].setup({
+				enable_server("graphql", {
 					capabilities = capabilities,
 					filetypes = { "graphql", "gql", "svelte", "typescriptreact", "javascriptreact" },
 				})
 			end,
 			["emmet_ls"] = function()
 				-- configure emmet language server
-				lspconfig["emmet_ls"].setup({
+				enable_server("emmet_ls", {
 					capabilities = capabilities,
 					filetypes = {
 						"html",
@@ -125,7 +126,7 @@ return {
 			end,
 			["lua_ls"] = function()
 				-- configure lua server (with special settings)
-				lspconfig["lua_ls"].setup({
+				enable_server("lua_ls", {
 					capabilities = capabilities,
 					settings = {
 						Lua = {
@@ -140,6 +141,37 @@ return {
 					},
 				})
 			end,
-		})
+		}
+
+		local servers = {
+			"ts_ls",
+			"html",
+			"cssls",
+			"tailwindcss",
+			"svelte",
+			"lua_ls",
+			"graphql",
+			"emmet_ls",
+			"prismals",
+			"pyright",
+		}
+
+		-- mason-lspconfig v1 supports setup_handlers, v2 removed it.
+		if type(mason_lspconfig.setup_handlers) == "function" then
+			mason_lspconfig.setup_handlers({
+				function(server_name)
+					handlers.default(server_name)
+				end,
+				["svelte"] = handlers["svelte"],
+				["graphql"] = handlers["graphql"],
+				["emmet_ls"] = handlers["emmet_ls"],
+				["lua_ls"] = handlers["lua_ls"],
+			})
+		else
+			for _, server_name in ipairs(servers) do
+				local handler = handlers[server_name] or handlers.default
+				handler(server_name)
+			end
+		end
 	end,
 }
